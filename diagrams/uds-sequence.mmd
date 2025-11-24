@@ -1,0 +1,47 @@
+sequenceDiagram
+    participant Attacker as Attacker Script<br/>(attacker_unlock.py)
+    participant CAN as vcan0<br/>(Virtual CAN Bus)
+    participant ECU as ECU Emulator<br/>(ecu_emulator.py)
+    
+    Note over Attacker,ECU: UDS Security Access Sequence
+    
+    Attacker->>CAN: 0x7DF [02 27 01 00 00 00 00 00]
+    Note right of Attacker: Request Seed<br/>SID: 0x27, Sub: 0x01
+    
+    CAN->>ECU: Forward message to 0x7DF listener
+    
+    ECU->>ECU: Generate random 32-bit seed
+    Note right of ECU: seed = random(0x00000000, 0xFFFFFFFF)
+    
+    ECU->>CAN: 0x7E8 [67 01 XX XX XX XX]
+    Note left of ECU: Positive Response<br/>SID+0x40: 0x67<br/>Seed: 4 bytes
+    
+    CAN->>Attacker: Deliver seed response
+    
+    Attacker->>Attacker: Calculate key = seed XOR 0xA5A5A5A5
+    Note right of Attacker: Exploit weak crypto:<br/>key = seed ⊕ SECRET_KEY
+    
+    Attacker->>CAN: 0x7DF [06 27 02 YY YY YY YY 00]
+    Note right of Attacker: Send Key<br/>SID: 0x27, Sub: 0x02<br/>Key: 4 bytes
+    
+    CAN->>ECU: Forward key to ECU
+    
+    ECU->>ECU: Validate key == (seed XOR 0xA5A5A5A5)
+    
+    alt Key is correct
+        ECU->>CAN: 0x7E8 [67 02 00 00 00 00 00 00]
+        Note left of ECU: Security Access Granted<br/>Positive Response: 0x67 0x02
+        
+        CAN->>Attacker: Access granted confirmation
+        
+        Note over Attacker: 🎉 ECU Unlock Success!
+    else Key is incorrect
+        ECU->>CAN: 0x7E8 [7F 27 35]
+        Note left of ECU: Negative Response<br/>NRC: 0x35 (Invalid Key)
+        
+        CAN->>Attacker: Access denied
+        
+        Note over Attacker: ❌ Authentication Failed
+    end
+    
+    Note over Attacker,ECU: Attack successful due to weak XOR algorithm

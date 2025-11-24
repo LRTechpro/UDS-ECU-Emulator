@@ -1,0 +1,58 @@
+graph TB
+    subgraph "Attack Environment"
+        A[Attacker Script<br/>attacker_unlock.py]
+        E[ECU Emulator<br/>ecu_emulator.py]
+        C[Virtual CAN Bus<br/>vcan0]
+        M[CAN Monitor<br/>candump vcan0]
+    end
+    
+    subgraph "Attack Components"
+        A1[Seed Requester]
+        A2[Key Calculator<br/>XOR Engine]
+        A3[Key Submitter]
+    end
+    
+    subgraph "ECU Components"
+        E1[Message Handler]
+        E2[Seed Generator<br/>random.getrandbits]
+        E3[Key Validator<br/>XOR Verifier]
+        E4[Security State]
+    end
+    
+    subgraph "UDS Services"
+        U1[0x10: Diagnostic<br/>Session Control]
+        U2[0x27 0x01:<br/>Request Seed]
+        U3[0x27 0x02:<br/>Send Key]
+    end
+    
+    A --> A1
+    A1 --> A2
+    A2 --> A3
+    
+    E --> E1
+    E1 --> E2
+    E1 --> E3
+    E3 --> E4
+    
+    A -->|TX: 0x7DF| C
+    C -->|RX: 0x7DF| E
+    E -->|TX: 0x7E8| C
+    C -->|RX: 0x7E8| A
+    
+    C -.->|Monitor| M
+    
+    A1 -.->|Implements| U2
+    A3 -.->|Implements| U3
+    E1 -.->|Implements| U1
+    E2 -.->|Implements| U2
+    E3 -.->|Implements| U3
+    
+    style A fill:#ff6b6b,stroke:#c92a2a,color:#fff
+    style E fill:#4dabf7,stroke:#1971c2,color:#fff
+    style C fill:#51cf66,stroke:#2f9e44,color:#fff
+    style M fill:#ffd43b,stroke:#f59f00,color:#000
+    style A2 fill:#fa5252,stroke:#e03131,color:#fff
+    style E3 fill:#339af0,stroke:#1864ab,color:#fff
+    
+    classDef vulnerability fill:#ff8787,stroke:#fa5252,stroke-width:3px
+    class A2,E3 vulnerability
